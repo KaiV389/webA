@@ -104,7 +104,7 @@ function onOpen() {
   SpreadsheetApp.getUi().createMenu('🥊 AMBA 2027')
     .addItem('Emitir ahora (autorizadas y en espera)', 'emitirPendientes')
     .addItem('Reprocesar una fila…', 'reprocesarFila')
-    .addItem('Reintentar todos los "FOLIO NO ENCONTRADO"', 'reintentarNoEncontrados')
+    .addItem('Reintentar "FOLIO NO ENCONTRADO" y "DUPLICADO"', 'reintentarNoEncontrados')
     .addSeparator()
     .addItem('Verificar configuración', 'verificarConfig27')
     .addItem('Activar (columnas y disparadores)', 'activar27')
@@ -182,13 +182,29 @@ function activar27() {
 function alEnviar27(e) {
   let hoja, fila;
   try { hoja = e.range.getSheet(); fila = e.range.getRow(); } catch (err) { return; }
+  // Google a veces avisa dos veces del mismo envío: se procesan uno tras otro
+  const candado = LockService.getScriptLock();
+  try { candado.waitLock(60000); } catch (err) {}
   try {
     procesarRespuesta27_(hoja, fila, valoresDeEvento27_(e.namedValues || {}));
   } catch (err) {
     Logger.log('❌ Fila ' + fila + ': ' + err.message + '\n' + (err.stack || ''));
     escribir27_(hoja, fila, { estatus: E27.ERROR, notas: err.message.slice(0, 300) });
     avisarKai27_('❌ Error al registrar una respuesta', 'Fila ' + fila + '\n\n' + err.message + '\n\n' + (err.stack || ''));
+  } finally {
+    try { candado.releaseLock(); } catch (err) {}
   }
+}
+
+/** ¿El registro que ya existe vino de esta misma fila? (doble aviso de Google, no un duplicado) */
+function mismaFila27_(d, hoja, fila) {
+  const o = d.origen_form || {};
+  return Number(o.fila) === Number(fila) && (!o.hoja || o.hoja === hoja.getName());
+}
+
+function filaOriginal27_(d) {
+  const o = d.origen_form || {};
+  return o.fila ? ' (fila ' + o.fila + ')' : '';
 }
 
 function procesarRespuesta27_(hoja, fila, v) {
@@ -226,9 +242,15 @@ function registrarAfiliacion27_(hoja, fila, v) {
   exigirOk27_(r);
   const d = r.json;
 
+  if (d.resultado === 'ya_registrado' && mismaFila27_(d, hoja, fila)) {
+    // Es esta misma respuesta (Google avisó dos veces): no es duplicado
+    escribir27_(hoja, fila, { estatus: d.estatus === 'activa' ? E27.ENTREGADO : E27.PENDIENTE, id: d.afiliacion_id,
+                              folio: d.folio || '', notas: '' });
+    return;
+  }
   if (d.resultado === 'ya_registrado') {
     escribir27_(hoja, fila, { estatus: E27.DUPLICADO, id: d.afiliacion_id,
-      notas: 'Ya había una solicitud ' + C27.ANIO + ' (estatus: ' + d.estatus + (d.folio ? ', folio ' + d.folio : '') + ')' });
+      notas: 'Ya había una solicitud ' + C27.ANIO + filaOriginal27_(d) + ' (estatus: ' + d.estatus + (d.folio ? ', folio ' + d.folio : '') + ')' });
     correoSimple27_(correo, 'Ya tenemos tu solicitud — AMBA Nacional',
       'Hola ' + nombre + ',\n\nYa teníamos registrada tu solicitud de afiliación ' + C27.ANIO +
       '. No necesitas enviarla de nuevo; te avisaremos por este medio.');
@@ -280,7 +302,25 @@ function registrarRenovacion27_(hoja, fila, v) {
   exigirOk27_(r);
 
   if (d.resultado === 'ya_renovado' || d.resultado === 'ya_registrado') {
-    escribir27_(hoja, fila, { estatus: E27.DUPLICADO, id: d.afiliacion_id, notas: 'Ya había una renovación ' + C27.ANIO });
+    if (mismaFila27_(d, hoja, fila)) {
+      // Es esta misma respuesta (Google avisó dos veces): no es duplicado
+      const est = d.resultado === 'ya_renovado' ? E27.ENTREGADO
+                : (d.estatus === 'pendiente' ? E27.EN_ESPERA : d.estatus.toUpperCase());
+      escribir27_(hoja, fila, { estatus: est, id: d.afiliacion_id, folio: d.folio || '', notas: '' });
+      return;
+    }
+    if (d.nombre_coincide === false) {
+      // Capturó el folio de otra persona que ya renovó
+      escribir27_(hoja, fila, { estatus: E27.EN_REVISION,
+        notas: 'Ese folio ya lo renovó ' + (d.nombre_del_folio || 'otra persona') + filaOriginal27_(d) + '. ¿Folio equivocado?' });
+      correoEnRevision27_(correo, nombre);
+      avisarKai27_('🔎 Folio de otra persona — ' + nombre,
+        'Fila ' + fila + ': capturó "' + payload.folio_anterior + '", que corresponde a ' + (d.nombre_del_folio || 'otra persona') +
+        ' y ya se renovó' + filaOriginal27_(d) + '.\n\nCorrige el folio en la hoja y usa "Reprocesar una fila…".');
+      return;
+    }
+    escribir27_(hoja, fila, { estatus: E27.DUPLICADO, id: d.afiliacion_id,
+                              notas: 'Ya había una renovación ' + C27.ANIO + filaOriginal27_(d) });
     return;
   }
   if (d.resultado === 'en_revision') {
@@ -297,7 +337,7 @@ function registrarRenovacion27_(hoja, fila, v) {
   }
   if (d.resultado === 'en_espera') {
     escribir27_(hoja, fila, { estatus: E27.EN_ESPERA, id: d.afiliacion_id,
-      notas: d.reconocimientos_por_revisar ? d.reconocimientos_por_revisar + ' reconocimiento(s) nuevo(s) por revisar' : '' });
+      notas: d.reconocimientos_por_revisar ? d.reconocimientos_por_revisar + ' reconocimiento(s) nuevo(s) por revisar' : '' });   // '' borra el "Capturó…" anterior
     correoRecibida27_(correo, nombre, 'renovación');
     avisosRenovacion27_(fila, nombre, v, d);
     return;
@@ -632,7 +672,8 @@ function reintentarNoEncontrados() {
   let n = 0;
   const quedan = [];
   for (let i = 1; i < datos.length; i++) {
-    if (String(datos[i][iEst] || '').trim() !== E27.NO_ENCONTRADO) continue;
+    const est0 = String(datos[i][iEst] || '').trim();
+    if (est0 !== E27.NO_ENCONTRADO && est0 !== E27.DUPLICADO) continue;
     n++;
     try {
       procesarRespuesta27_(hoja, i + 1, valoresDeFila27_(h, datos[i]));
@@ -747,7 +788,8 @@ function escribir27_(hoja, fila, datos) {
   const mapa = { estatus: C27.COL.estatus, id: C27.COL.id, folio: C27.COL.folio, tipo: C27.COL.tipo,
                  notas: C27.COL.notas, wa: C27.COL.wa, carpeta: C27.COL.carpeta, enviado: C27.COL.enviado };
   Object.keys(datos).forEach(k => {
-    if (datos[k] === undefined || datos[k] === null || datos[k] === '' || !mapa[k]) return;
+    if (datos[k] === undefined || datos[k] === null || !mapa[k]) return;
+    if (datos[k] === '' && k !== 'notas') return;      // notas: '' borra la nota anterior
     hoja.getRange(fila, asegurarCol27_(hoja, mapa[k])).setValue(datos[k]);
   });
   SpreadsheetApp.flush();

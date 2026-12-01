@@ -74,10 +74,26 @@ final class Migracion
         $anio = $f['anio'];
         $folio = Folios::formatear($anio, 'AFI', $f['consecutivo']);
 
-        $ya = Db::uno("SELECT id FROM afiliaciones WHERE anio = ? AND serie = 'AFI' AND consecutivo = ?",
+        $ya = Db::uno("SELECT id, origen, vigencia, estatus, tipo_credencial FROM afiliaciones
+                        WHERE anio = ? AND serie = 'AFI' AND consecutivo = ?",
                       [$anio, $f['consecutivo']]);
         if ($ya) {
-            return ['resultado' => 'ya_existe', 'folio' => $folio, 'afiliacion_id' => (int) $ya['id']];
+            // Si vino de esta migración, se corrige la vigencia (y el estatus que depende
+            // de ella) con lo que diga hoy la hoja. Nada más se toca.
+            if ($ya['origen'] === 'migracion') {
+                $n = 0;
+                foreach (self::CURSOS as $llave => $clave) {
+                    if ($this->esUno($r['cursos'][$llave] ?? null)) $n++;
+                }
+                [$tipo] = $this->tipo($r['tipo'] ?? null, $n);
+                $vig = $this->vigencia($r['vigencia'] ?? null, $anio, $ya['tipo_credencial'] ?: $tipo);
+                $est = $vig >= date('Y-m-d') ? 'activa' : 'vencida';
+                if ($vig !== $ya['vigencia'] || ($est !== $ya['estatus'] && in_array($ya['estatus'], ['activa', 'vencida'], true))) {
+                    Db::ejecutar('UPDATE afiliaciones SET vigencia = ?, estatus = ? WHERE id = ?', [$vig, $est, $ya['id']]);
+                    return ['resultado' => 'actualizada', 'folio' => $folio, 'afiliacion_id' => (int) $ya['id'], 'estatus' => $est];
+                }
+            }
+            return ['resultado' => 'ya_existe', 'folio' => $folio, 'afiliacion_id' => (int) $ya['id'], 'estatus' => $ya['estatus']];
         }
 
         $nombre = Catalogos::nombrePropio($r['nombre'] ?? '');
@@ -241,7 +257,7 @@ final class Migracion
     /** "Diciembre 2026", "Junio 2026", "2026-12-31" o "31/12/2026". */
     private function vigencia(mixed $v, int $anio, string $tipo): string
     {
-        $s = Catalogos::normalizar((string) $v);
+        $s = mb_strtolower(Catalogos::normalizar((string) $v), 'UTF-8');   // normalizar() deja MAYÚSCULAS
         if (preg_match('/(\d{4})-(\d{2})-(\d{2})/', (string) $v, $m)) {
             return "$m[1]-$m[2]-$m[3]";
         }
