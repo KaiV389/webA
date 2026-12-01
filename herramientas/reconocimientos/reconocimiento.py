@@ -49,6 +49,8 @@ COLORES = {
     'dorado':      '#B9A06B',
 }
 
+ACENTO_POR_OMISION = COLORES['verde_acento']
+
 DISEÑO = {
     # Encabezado del curso (1 o 2 renglones, centrado)
     'curso_y':        512, 'curso_tam': 22, 'curso_interlineado': 25, 'curso_ancho_max': 520,
@@ -181,8 +183,7 @@ def generar(reg: dict, ruta_pdf):
     }
     """
     d = DISEÑO
-    if reg.get('color_acento'):
-        COLORES['verde_acento'] = reg['color_acento']
+    COLORES['verde_acento'] = reg.get('color_acento') or ACENTO_POR_OMISION
     c = canvas.Canvas(str(ruta_pdf), pagesize=(W, H))
     c.setTitle(f"{reg.get('tipo', 'reconocimiento').capitalize()} — {reg['nombre']}")
 
@@ -242,12 +243,15 @@ def generar(reg: dict, ruta_pdf):
         yy = d['firmante_y']
         c.setFont('Firmante', d['firmante_tam']); c.drawCentredString(x, yy, f['nombre']); yy -= d['firmante_interlineado']
         # institucion: 'AMBA NACIONAL' por omisión; a un ponente externo se le pone la suya o ''
-        for linea in [f.get('cargo', '').upper(), f.get('institucion', 'AMBA NACIONAL').upper()]:
+        inst = f.get('institucion')
+        for linea in [(f.get('cargo') or '').upper(), ('AMBA NACIONAL' if inst is None else inst).upper()]:
             if linea:
                 c.setFont('ChicoB', d['cargo_tam']); c.drawCentredString(x, yy, linea); yy -= d['firmante_interlineado'] - 1
 
     lx, ly, lt = d['logo_3'] if len(firmantes) == 3 else d['logo_2']
-    c.drawImage(str(ASSETS / 'logo_amba.png'), lx, ly, width=lt, height=lt, mask='auto')
+    logo = next((p for p in [ASSETS / 'logo_amba.png', ASSETS / 'logo_amba_limpio.png'] if p.exists()), None)
+    if logo:
+        c.drawImage(str(logo), lx, ly, width=lt, height=lt, mask='auto')
 
     # QR y folio
     qx, qy, qt = d['qr']

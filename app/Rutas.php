@@ -5,6 +5,7 @@
 declare(strict_types=1);
 
 use App\Controladores\Api\AfiliacionesController;
+use App\Controladores\Api\CursosController;
 use App\Controladores\Api\MigracionController;
 use App\Controladores\SaludController;
 use App\Controladores\VerificarController;
@@ -31,3 +32,8 @@ $r->post('/api/documentos/{token}/pdf',     [AfiliacionesController::class, 'gua
 // Migración de años anteriores (Sheet 2026 → base nueva)
 $r->post('/api/migracion/afiliaciones',     [MigracionController::class, 'afiliaciones']);
 $r->post('/api/migracion/vetos',            [MigracionController::class, 'vetos']);
+
+// Cursos impartidos: ediciones y reconocimientos/constancias
+$r->post('/api/cursos/ediciones',            [CursosController::class, 'edicion']);
+$r->post('/api/constancias',                 [CursosController::class, 'emitir']);
+$r->post('/api/constancias/{token}/pdf',     [CursosController::class, 'guardarPdf']);

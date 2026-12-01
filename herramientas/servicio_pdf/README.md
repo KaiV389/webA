@@ -10,6 +10,11 @@ Cambios 2027 (marcados `NUEVO 2027`):
 - El año de la credencial sale de la vigencia ("Diciembre 2027" → 2027).
 - El QR y la foto ya no se reutilizan de una solicitud anterior.
 
+Reconocimientos y constancias de curso (`POST /reconocimiento`):
+`reconocimiento.py` (plantilla estándar), `fuentes/` (licencia OFL) y dos
+firmas en `assets/`: `firma.png` (presidente) y `firma_logistica.png`.
+Usar firmas institucionales, no las de la INE.
+
 ## Desplegar (Cloud Shell)
 
     cd amba-pdf            # carpeta con main.py, documentos.py, Dockerfile y assets/

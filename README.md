@@ -72,6 +72,13 @@ de 2026 y manda la pestaña A2026 (folio, persona, escuela, cursos validados) y
 Vetados a `POST /api/migracion/afiliaciones` y `/api/migracion/vetos`. Es
 idempotente; no genera documentos.
 
+**Reconocimientos de curso (AMBA Core):** `sql/08` crea las ediciones de curso.
+`POST /api/cursos/ediciones` registra cada vez que se imparte un curso y
+`POST /api/constancias` emite el documento (folio `AMBA-AANAL-RC###`, QR a
+`/verificar/{token}`); si el curso equivale a un requisito, queda validado para
+la credencial. El Apps Script `herramientas/apps_script/Reconocimientos.gs` va en
+la Sheet del examen. Plantilla: `herramientas/reconocimientos/`.
+
 **Configuración** (tabla `configuracion`): `afiliacion.anio_actual` (cambiarlo a
 2027 al abrir la campaña), `afiliacion.tipos` y `afiliacion.vigencias`. Los 5
 cursos de cada año van en `requisitos_anuales`.

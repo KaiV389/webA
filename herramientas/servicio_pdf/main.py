@@ -3,7 +3,8 @@ AMBA — main.py
 ==============
 Servicio FastAPI para generación de documentos de afiliación.
 
-    POST /generar   → recibe el registro en JSON, devuelve PDFs en base64
+    POST /generar         → recibe el registro en JSON, devuelve PDFs en base64
+    POST /reconocimiento  → reconocimiento/constancia de curso (plantilla estándar)
     GET  /health    → verificación de vida (para pruebas y monitoreo)
 
 Autenticación: header  X-AMBA-Token  que debe coincidir con la variable
@@ -27,6 +28,7 @@ from fastapi import FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
 
 import documentos
+import reconocimiento
 
 app = FastAPI(title='AMBA — Generador de documentos', version='1.0.0')
 
@@ -161,5 +163,70 @@ def generar(registro: Registro, x_amba_token: Optional[str] = Header(None)):
         raise
     except Exception as e:
         raise HTTPException(500, f'Error generando documentos: {e}')
+    finally:
+        shutil.rmtree(workdir, ignore_errors=True)
+
+
+# ══════════════════════════════════════════════════════════════
+#  Reconocimientos y constancias de curso (NUEVO 2027)
+# ══════════════════════════════════════════════════════════════
+
+# Firmas fijas: la API manda la clave y aquí se convierte en archivo.
+# Usar FIRMAS INSTITUCIONALES (no las de la INE).
+FIRMAS = {
+    'presidente': documentos.ASSETS / 'firma.png',
+    'logistica':  documentos.ASSETS / 'firma_logistica.png',
+}
+
+
+class Firmante(BaseModel):
+    nombre: str
+    cargo: str = ''
+    institucion: Optional[str] = None      # None = "AMBA NACIONAL"; '' = sin institución
+    firma: Optional[str] = None            # 'presidente', 'logistica' o liga https de una imagen
+
+
+class Reconocimiento(BaseModel):
+    documento: str = 'constancia'          # 'constancia' | 'reconocimiento'
+    curso: str
+    curso_encabezado: str = ''
+    horas: Optional[int] = None
+    nombre: str
+    lugar: str = ''
+    fecha_texto: str = ''
+    firmantes: list[Firmante]
+    folio: str
+    qr_url: str
+    color_acento: str = ''
+
+
+@app.post('/reconocimiento', response_model=RespuestaGeneracion)
+def generar_reconocimiento(r: Reconocimiento, x_amba_token: Optional[str] = Header(None)):
+    validar_token(x_amba_token)
+    workdir = Path(tempfile.mkdtemp(prefix='amba_rc_'))
+    try:
+        firmantes = []
+        for i, f in enumerate(r.firmantes[:3]):
+            ruta = None
+            if f.firma in FIRMAS:
+                ruta = FIRMAS[f.firma]
+            elif f.firma and f.firma.startswith('https://'):
+                ruta = documentos.descargar_imagen(f.firma, workdir / f'firma_{i}.png')
+            firmantes.append({'nombre': f.nombre, 'cargo': f.cargo, 'institucion': f.institucion, 'firma': ruta})
+
+        archivo = workdir / f'{r.documento}_{r.nombre}.pdf'.replace('/', '_')
+        reconocimiento.generar({
+            'tipo': r.documento, 'curso': r.curso, 'curso_encabezado': r.curso_encabezado or None,
+            'horas': r.horas, 'nombre': r.nombre, 'lugar': r.lugar, 'fecha': r.fecha_texto,
+            'firmantes': firmantes, 'folio': r.folio, 'qr_url': r.qr_url,
+            'color_acento': r.color_acento or None,
+        }, archivo)
+        return RespuestaGeneracion(ok=True, folio=r.folio, nombre=r.nombre, pdfs=[PDFGenerado(
+            tipo=r.documento, filename=archivo.name,
+            base64=base64.b64encode(archivo.read_bytes()).decode('ascii'))])
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(500, f'Error generando el reconocimiento: {e}')
     finally:
         shutil.rmtree(workdir, ignore_errors=True)
