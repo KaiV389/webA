@@ -134,8 +134,78 @@ def propuesta_c():
 </svg>'''
 
 
+# ── Fusión sello + hexágono (ronda 2) ─────────────────────────────
+def _hexagono(cx, cy, r, **attrs):
+    import math
+    pts = ' '.join(f'{cx + r * math.cos(math.radians(90 + 60 * i)):.1f},{cy + r * math.sin(math.radians(90 + 60 * i)):.1f}'
+                   for i in range(6))
+    a = ' '.join(f'{k.replace("_", "-")}="{v}"' for k, v in attrs.items())
+    return f'<polygon points="{pts}" {a}/>'
+
+
+def _aro_texto(cx, cy, r_arriba, r_abajo, arriba, abajo, tam, color, espaciado=3):
+    """Texto arriba (sobre el arco) y abajo (derecho, bajo el arco)."""
+    return f'''<defs>
+    <path id="arr" d="M{cx - r_arriba} {cy} A{r_arriba} {r_arriba} 0 0 1 {cx + r_arriba} {cy}"/>
+    <path id="aba" d="M{cx - r_abajo} {cy} A{r_abajo} {r_abajo} 0 0 0 {cx + r_abajo} {cy}"/>
+  </defs>
+  <text font-family="PoppinsK" font-size="{tam}" letter-spacing="{espaciado}" fill="{color}" text-anchor="middle">
+    <textPath href="#arr" startOffset="50%">{arriba}</textPath></text>
+  <text font-family="PoppinsB" font-size="{tam * 0.62:.1f}" letter-spacing="{espaciado}" fill="{color}" text-anchor="middle">
+    <textPath href="#aba" startOffset="50%">{abajo}</textPath></text>'''
+
+
+def fusion_1():
+    """Sello con hexágono dentro; CORE en el hexágono."""
+    c = COLORES; cx = cy = 170
+    return f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 340" width="340" height="340">{_fuentes()}
+  <circle cx="{cx}" cy="{cy}" r="164" fill="{c['dorado']}"/>
+  <circle cx="{cx}" cy="{cy}" r="158" fill="{c['negro']}"/>
+  {_aro_texto(cx, cy, 124, 142, 'AMBA', 'FORMACIÓN  ·  CERTIFICACIÓN', 30, '#FFFFFF', 6)}
+  {estrella(cx - 136, cy + 4, 8, c['dorado'])}{estrella(cx + 136, cy + 4, 8, c['dorado'])}
+  {_hexagono(cx, cy, 108, fill=c['verde'], stroke=c['acento'], stroke_width=5)}
+  {guante(cx - 52, cy - 82, 1.0, c['acento'], c['negro'])}
+  <text x="{cx}" y="{cy + 74}" text-anchor="middle" font-family="PoppinsK" font-size="26" letter-spacing="6" fill="{c['dorado']}">CORE</text>
+</svg>'''
+
+
+def fusion_2():
+    """El hexágono rompe el aro: más dinámico."""
+    c = COLORES; cx = cy = 180
+    return f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 360" width="360" height="360">{_fuentes()}
+  <circle cx="{cx}" cy="{cy}" r="150" fill="{c['dorado']}"/>
+  <circle cx="{cx}" cy="{cy}" r="144" fill="{c['negro']}"/>
+  {_aro_texto(cx, cy, 116, 130, 'AMBA', 'FORMACIÓN  ·  CERTIFICACIÓN', 26, '#FFFFFF', 5)}
+  {_hexagono(cx, cy, 176, fill='none', stroke=c['dorado'], stroke_width=6)}
+  {_hexagono(cx, cy, 96, fill=c['verde'], stroke=c['acento'], stroke_width=5)}
+  {guante(cx - 48, cy - 76, 0.92, c['acento'], c['negro'])}
+  <text x="{cx}" y="{cy + 66}" text-anchor="middle" font-family="PoppinsK" font-size="22" letter-spacing="6" fill="{c['dorado']}">CORE</text>
+</svg>'''
+
+
+def fusion_3():
+    """Clásico: AMBA arriba y CORE abajo en el aro; solo el guante en el hexágono."""
+    c = COLORES; cx = cy = 170
+    return f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 340" width="340" height="340">{_fuentes()}
+  <circle cx="{cx}" cy="{cy}" r="164" fill="{c['dorado']}"/>
+  <circle cx="{cx}" cy="{cy}" r="158" fill="{c['negro']}"/>
+  <defs>
+    <path id="arr3" d="M{cx - 124} {cy} A124 124 0 0 1 {cx + 124} {cy}"/>
+    <path id="aba3" d="M{cx - 146} {cy} A146 146 0 0 0 {cx + 146} {cy}"/>
+  </defs>
+  <text font-family="PoppinsK" font-size="32" letter-spacing="10" fill="#FFFFFF" text-anchor="middle">
+    <textPath href="#arr3" startOffset="50%">AMBA</textPath></text>
+  <text font-family="PoppinsK" font-size="32" letter-spacing="10" fill="{c['dorado']}" text-anchor="middle">
+    <textPath href="#aba3" startOffset="50%">CORE</textPath></text>
+  {estrella(cx - 138, cy + 2, 9, c['dorado'])}{estrella(cx + 138, cy + 2, 9, c['dorado'])}
+  {_hexagono(cx, cy, 100, fill=c['verde'], stroke=c['acento'], stroke_width=5)}
+  {guante(cx - 56, cy - 66, 1.12, c['acento'], c['negro'])}
+</svg>'''
+
+
 if __name__ == '__main__':
     SALIDA.mkdir(exist_ok=True)
-    for nombre, f in [('A_escudo', propuesta_a), ('B_sello', propuesta_b), ('C_horizontal', propuesta_c)]:
+    for nombre, f in [('A_escudo', propuesta_a), ('B_sello', propuesta_b), ('C_horizontal', propuesta_c),
+                      ('F1_sello_hexagono', fusion_1), ('F2_hexagono_rompe_aro', fusion_2), ('F3_clasico', fusion_3)]:
         (SALIDA / f'{nombre}.svg').write_text(f(), encoding='utf-8')
     print('SVG listos en', SALIDA)
