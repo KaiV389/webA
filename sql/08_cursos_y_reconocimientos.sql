@@ -60,3 +60,9 @@ UPDATE api_clientes
    SET permisos = JSON_ARRAY_APPEND(permisos, '$', 'cursos.emitir')
  WHERE JSON_CONTAINS(permisos, '"afiliaciones.aprobar"')
    AND NOT JSON_CONTAINS(permisos, '"cursos.emitir"');
+
+-- CUEM (Curso de Urgencias y Emergencias Médicas aplicadas al Boxeo) equivale
+-- al requisito "Urgencias Médicas": quien lo acredita queda validado para la credencial
+UPDATE cursos c JOIN cursos r ON r.clave = 'REQ-URGENCIAS'
+   SET c.acredita_curso_id = r.id, c.nombre = 'Urgencias y Emergencias Médicas aplicadas al Boxeo'
+ WHERE c.clave = 'CUEM';
