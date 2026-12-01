@@ -56,7 +56,7 @@ final class Afiliaciones
 
             // ¿Ya tiene registro este año? (doble envío del Form o afiliado que vuelve a llenarlo)
             $existente = Db::uno(
-                'SELECT id, estatus, folio FROM afiliaciones WHERE persona_id = ? AND anio = ?',
+                'SELECT id, estatus, folio, datos_form FROM afiliaciones WHERE persona_id = ? AND anio = ?',
                 [$personaId, $anio]
             );
             if ($existente) {
@@ -65,6 +65,9 @@ final class Afiliaciones
                     'afiliacion_id' => (int) $existente['id'],
                     'estatus'       => $existente['estatus'],
                     'folio'         => $existente['folio'],
+                    // De qué fila del Form vino el registro existente: si es la misma,
+                    // fue un doble aviso de Google para un solo envío, no un duplicado.
+                    'origen_form'   => json_decode((string) $existente['datos_form'], true),
                 ];
             }
 
@@ -234,12 +237,18 @@ final class Afiliaciones
         $coincideNombre = $nombreCapturado === '' || $this->nombresParecidos($nombreCapturado, Catalogos::normalizar($anterior['nombre_completo']));
 
         return Db::transaccion(function (PDO $pdo) use ($d, $anterior, $anio, $personaId, $coincideNombre) {
-            $existente = Db::uno('SELECT id, estatus FROM afiliaciones WHERE persona_id = ? AND anio = ?', [$personaId, $anio]);
+            $existente = Db::uno('SELECT id, estatus, datos_form FROM afiliaciones WHERE persona_id = ? AND anio = ?', [$personaId, $anio]);
             if ($existente) {
+                // origen_form: fila del Form de la que vino (doble aviso de Google = misma fila).
+                // nombre_coincide: si no, alguien capturó el folio de otra persona.
+                $info = ['origen_form'     => json_decode((string) $existente['datos_form'], true),
+                         'nombre_coincide' => $coincideNombre,
+                         'nombre_del_folio' => $anterior['nombre_completo']];
                 if ($existente['estatus'] === 'activa') {
-                    return ['resultado' => 'ya_renovado'] + $this->datosAprobada((int) $existente['id']);
+                    return ['resultado' => 'ya_renovado'] + $info + $this->datosAprobada((int) $existente['id']);
                 }
-                return ['resultado' => 'ya_registrado', 'afiliacion_id' => (int) $existente['id'], 'estatus' => $existente['estatus']];
+                return ['resultado' => 'ya_registrado', 'afiliacion_id' => (int) $existente['id'],
+                        'estatus' => $existente['estatus']] + $info;
             }
 
             // Datos de contacto actualizados, si los mandó
