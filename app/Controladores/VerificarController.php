@@ -106,7 +106,10 @@ final class VerificarController
                     $const['horas'] ? $const['horas'] . ' horas' : null,
                     $const['ponente_nombre'] ? 'Ponente: ' . $const['ponente_nombre'] : null,
                 ])),
-                'afiliacion' => $this->estadoAfiliacion((int) $const['persona_id']),
+                // En documentos de curso solo se muestra si la persona ha estado afiliada alguna vez:
+                // un participante externo no tiene por qué ver "NO AFILIADO" en rojo.
+                'afiliacion' => $this->haSidoAfiliado((int) $const['persona_id'])
+                    ? $this->estadoAfiliacion((int) $const['persona_id']) : null,
             ]);
         }
 
@@ -134,6 +137,14 @@ final class VerificarController
                 ? 'Afiliado activo · Folio ' . $a['folio'] . ' · Vigente hasta ' . fecha_larga($a['vigencia'])
                 : 'NO AFILIADO actualmente',
         ];
+    }
+
+    private function haSidoAfiliado(int $personaId): bool
+    {
+        return (bool) Db::uno(
+            "SELECT 1 FROM afiliaciones WHERE persona_id = ? AND estatus NOT IN ('pendiente','rechazada','duplicada') LIMIT 1",
+            [$personaId]
+        );
     }
 
     private function noEncontrado(): never

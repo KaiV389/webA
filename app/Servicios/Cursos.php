@@ -31,8 +31,8 @@ final class Cursos
     public function edicion(array $d): array
     {
         $clave = strtoupper(trim(preg_replace('/[^A-Za-z0-9-]+/', '-', (string) ($d['curso'] ?? '')), '-'));
-        $fecha = (string) ($d['fecha'] ?? '');
-        if ($clave === '' || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $fecha)) {
+        $fecha = $this->fechaIso((string) ($d['fecha'] ?? ''));
+        if ($clave === '' || $fecha === null) {
             throw new ErrorNegocio('Faltan curso (clave) o fecha (AAAA-MM-DD)', 422);
         }
         $documento = ($d['documento'] ?? 'constancia') === 'reconocimiento' ? 'reconocimiento' : 'constancia';
@@ -57,20 +57,21 @@ final class Cursos
             $valores = [
                 $this->texto($d['fecha_texto'] ?? null, 100), $this->texto($d['lugar'] ?? null, 150),
                 $this->entero($d['horas'] ?? null) ?? ($curso['horas'] !== null ? (int) $curso['horas'] : null), $documento,
+                $this->siNo($d['practico'] ?? false) ? 1 : 0,
                 $this->texto($p['nombre'] ?? null, 150), $this->texto($p['cargo'] ?? null, 100),
                 $this->texto($p['institucion'] ?? null, 150), $this->url($p['firma_url'] ?? null),
                 isset($d['calificacion_minima']) && $d['calificacion_minima'] !== '' ? (float) $d['calificacion_minima'] : null,
             ];
             $ya = Db::uno('SELECT id FROM curso_ediciones WHERE curso_id = ? AND fecha = ?', [$curso['id'], $fecha]);
             if ($ya) {
-                Db::ejecutar('UPDATE curso_ediciones SET fecha_texto = ?, lugar = ?, horas = ?, documento = ?, ponente_nombre = ?,
+                Db::ejecutar('UPDATE curso_ediciones SET fecha_texto = ?, lugar = ?, horas = ?, documento = ?, practico = ?, ponente_nombre = ?,
                                      ponente_cargo = ?, ponente_institucion = ?, ponente_firma_url = ?, calificacion_minima = ?
                                WHERE id = ?', array_merge($valores, [$ya['id']]));
                 $id = (int) $ya['id'];
             } else {
                 Db::ejecutar('INSERT INTO curso_ediciones (curso_id, curso_version_id, fecha, fecha_texto, lugar, horas, documento,
-                                     ponente_nombre, ponente_cargo, ponente_institucion, ponente_firma_url, calificacion_minima)
-                              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                                     practico, ponente_nombre, ponente_cargo, ponente_institucion, ponente_firma_url, calificacion_minima)
+                              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
                              array_merge([$curso['id'], $version['id'], $fecha], $valores));
                 $id = (int) $pdo->lastInsertId();
                 Bitacora::registrar('crear', 'curso_edicion', $id, null, ['curso' => $clave, 'fecha' => $fecha]);
@@ -146,7 +147,7 @@ final class Cursos
     public function datosDocumento(int $constanciaId): array
     {
         $c = Db::uno('SELECT k.folio, k.documento, k.nombre_impreso, k.verificacion_token, k.calificacion,
-                             e.id AS edicion_id, e.fecha, e.fecha_texto, e.lugar, e.horas, e.ponente_nombre, e.ponente_cargo,
+                             e.id AS edicion_id, e.fecha, e.fecha_texto, e.lugar, e.horas, e.practico, e.ponente_nombre, e.ponente_cargo,
                              e.ponente_institucion, e.ponente_firma_url, cu.nombre AS curso, cu.clave AS curso_clave,
                              p.correo
                         FROM constancias k
@@ -167,6 +168,7 @@ final class Cursos
             'folio' => $c['folio'], 'documento' => $c['documento'], 'nombre' => $c['nombre_impreso'],
             'correo' => $c['correo'], 'curso' => $c['curso'], 'curso_clave' => $c['curso_clave'],
             'horas' => $c['horas'] !== null ? (int) $c['horas'] : null,
+            'practico' => (bool) $c['practico'],
             'lugar' => $c['lugar'], 'fecha' => $c['fecha'],
             'fecha_texto' => $c['fecha_texto'] ?: fecha_larga($c['fecha']),
             'firmantes' => $firmantes,
@@ -202,6 +204,27 @@ final class Cursos
         Db::ejecutar('INSERT INTO personas (nombre_completo, curp, correo, fecha_nacimiento, sexo) VALUES (?, ?, ?, ?, ?)',
                      [$nombre, $curp, $correo, $dc['fecha_nacimiento'], $dc['sexo']]);
         return (int) Db::pdo()->lastInsertId();
+    }
+
+    /** "2026-12-1", "2026-12-01", "1/12/2026" o "01/12/2026" → "2026-12-01"; si no, null. */
+    private function fechaIso(string $f): ?string
+    {
+        $f = trim($f);
+        if (preg_match('/^(\d{4})-(\d{1,2})-(\d{1,2})/', $f, $m)) {
+            [$a, $me, $d] = [(int) $m[1], (int) $m[2], (int) $m[3]];
+        } elseif (preg_match('#^(\d{1,2})/(\d{1,2})/(\d{4})$#', $f, $m)) {
+            [$d, $me, $a] = [(int) $m[1], (int) $m[2], (int) $m[3]];
+        } else {
+            return null;
+        }
+        return checkdate($me, $d, $a) ? sprintf('%04d-%02d-%02d', $a, $me, $d) : null;
+    }
+
+    private function siNo(mixed $v): bool
+    {
+        if (is_bool($v)) return $v;
+        $s = mb_strtolower(trim((string) $v));
+        return in_array($s, ['1', 'si', 'sí', 'true', 'x', 'yes'], true);
     }
 
     private function texto(mixed $v, int $max): ?string

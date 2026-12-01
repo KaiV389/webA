@@ -35,6 +35,8 @@ const RC = {
     ['Horas', 'horas', '', 'Si se deja vacío, usa las del catálogo'],
     ['Documento', 'documento', 'constancia', 'constancia (con examen) o reconocimiento (asistencia)'],
     ['Calificación mínima (sobre 10)', 'calificacion_minima', '8', 'Vacío = sin examen, se emite a todos'],
+    ['¿Incluye práctica? (sí/no)', 'practico', 'no', 'no = "conocimientos teóricos"; sí = "teóricos y prácticos"'],
+    ['Emitir al responder (sí/no)', 'auto', 'no', 'sí = al enviar el examen, si aprueba, le llega su documento al momento'],
     ['Ponente: nombre (opcional)', 'ponente_nombre', '', 'Solo si hay ponente externo'],
     ['Ponente: cargo', 'ponente_cargo', 'Ponente', ''],
     ['Ponente: institución', 'ponente_institucion', '', 'Vacío = no se imprime'],
@@ -85,24 +87,58 @@ function leerCursoRC_() {
 // ── 2. Registrar la edición ───────────────────────────────────────
 function registrarCursoRC() {
   const d = leerCursoRC_();
+  if (!d.curso) throw new Error('Falta la clave del curso en la pestaña "Curso".');
+  if (!d.fecha) throw new Error('Falta la fecha en la pestaña "Curso" (por ejemplo 2026-12-14).');
   const r = apiRC_('/api/cursos/ediciones', {
     curso: d.curso, curso_nombre: d.curso_nombre, fecha: d.fecha, fecha_texto: d.fecha_texto,
     lugar: d.lugar, horas: d.horas, documento: (d.documento || 'constancia').toLowerCase(),
-    calificacion_minima: d.calificacion_minima,
+    calificacion_minima: d.calificacion_minima, practico: d.practico,
     ponente: d.ponente_nombre ? { nombre: d.ponente_nombre, cargo: d.ponente_cargo,
                                   institucion: d.ponente_institucion, firma_url: d.ponente_firma_url } : null,
   });
   d._hoja.getRange(1 + RC.CAMPOS.findIndex(c => c[1] === 'edicion_id') + 1, 2).setValue(String(r.edicion_id));
-  alertaRC_('✅ Curso ' + (r.actualizada ? 'actualizado' : 'registrado') + ': ' + r.curso_nombre +
-            ' (' + r.fecha + ').\nYa puedes emitir con "3. Emitir reconocimientos".');
+
+  // Emisión automática al responder: se activa o desactiva según la pestaña "Curso"
+  for (const t of ScriptApp.getProjectTriggers()) {
+    if (t.getHandlerFunction() === 'alResponderRC') ScriptApp.deleteTrigger(t);
+  }
+  const auto = siRC_(d.auto);
+  if (auto) ScriptApp.newTrigger('alResponderRC').forSpreadsheet(SpreadsheetApp.getActive()).onFormSubmit().create();
+
+  alertaRC_('✅ Curso ' + (r.actualizada ? 'actualizado' : 'registrado') + ': ' + r.curso_nombre + ' (' + r.fecha + ').\n\n' +
+            (auto ? 'Emisión AUTOMÁTICA activada: cada quien que apruebe recibe su documento al enviar el examen.\n' +
+                    'Las respuestas que ya estaban se emiten con "3. Emitir reconocimientos".'
+                  : 'Emite cuando quieras con "3. Emitir reconocimientos".'));
 }
 
 // ── 3. Emitir ─────────────────────────────────────────────────────
 function emitirRC() {
+  const res = emitir_({});
+  if (!res) return;
+  alertaRC_('Emitidos: ' + res.emitidos + (res.ya ? '\nYa tenían folio (reenviados): ' + res.ya : '') +
+            '\nNo acreditan: ' + res.no + (res.errores.length ? '\n\n' + res.errores.join('\n') : ''));
+}
+
+/** Disparador: al enviar el examen (solo si "Emitir al responder" = sí). */
+function alResponderRC(e) {
+  let fila;
+  try { fila = e.range.getRow(); } catch (err) { return; }
+  const curso = leerCursoRC_();
+  if (!siRC_(curso.auto) || !curso.edicion_id) return;
+  const res = emitir_({ soloFila: fila, esperar: true });
+  if (res && (res.errores.length || res.sinCorreo)) {
+    avisarRC_('Constancia con pendiente — fila ' + fila,
+      (res.sinCorreo ? 'Se emitió pero no tiene correo: la liga del PDF está en la columna "' + RC.COL.pdf + '".\n' : '') +
+      res.errores.join('\n'));
+  }
+}
+
+function emitir_(op) {
   const candado = LockService.getScriptLock();
-  if (!candado.tryLock(1000)) { alertaRC_('Ya hay una emisión en curso.'); return; }
+  if (op.esperar) { try { candado.waitLock(120000); } catch (e) { return null; } }
+  else if (!candado.tryLock(1000)) { alertaRC_('Ya hay una emisión en curso.'); return null; }
   const inicio = Date.now();
-  const res = { emitidos: 0, ya: 0, no: 0, errores: [] };
+  const res = { emitidos: 0, ya: 0, no: 0, sinCorreo: 0, errores: [] };
   try {
     const curso = leerCursoRC_();
     if (!curso.edicion_id) throw new Error('Primero usa "2. Registrar el curso".');
@@ -121,6 +157,7 @@ function emitirRC() {
     if (minimo !== null && j.punt === -1) throw new Error('Hay calificación mínima pero no encontré la columna "Puntuación". ¿El Form está en modo cuestionario?');
 
     for (let i = 1; i < datos.length; i++) {
+      if (op.soloFila && i + 1 !== op.soloFila) continue;
       if ((Date.now() - inicio) / 60000 > RC.MINUTOS) { res.errores.push('⏳ Se acabó el tiempo: vuelve a usar "Emitir" para seguir.'); break; }
       const fila = datos[i];
       const nombre = String(fila[j.nombre] || '').trim();
@@ -144,6 +181,7 @@ function emitirRC() {
         const correo = (j.correo === -1 ? '' : String(fila[j.correo] || '').trim()) || d.correo;
         if (correo) correoRC_(correo, d, pdf);
         escribirRC_(hoja, i + 1, { estatus: correo ? 'ENVIADO' : 'SIN CORREO', folio: d.folio, pdf: archivo.getUrl() });
+        if (!correo) res.sinCorreo++;
         d.resultado === 'ya_emitida' ? res.ya++ : res.emitidos++;
       } catch (e) {
         escribirRC_(hoja, i + 1, { estatus: 'ERROR: ' + e.message.slice(0, 120) });
@@ -151,8 +189,15 @@ function emitirRC() {
       }
     }
   } finally { candado.releaseLock(); }
-  alertaRC_('Emitidos: ' + res.emitidos + (res.ya ? '\nYa tenían folio (reenviados): ' + res.ya : '') +
-            '\nNo acreditan: ' + res.no + (res.errores.length ? '\n\n' + res.errores.join('\n') : ''));
+  return res;
+}
+
+function siRC_(v) { return ['si', 'sí', 's', 'yes', '1', 'true', 'x'].indexOf(String(v || '').trim().toLowerCase()) !== -1; }
+
+function avisarRC_(asunto, texto) {
+  try {
+    GmailApp.sendEmail(propRC_('NOTIF_EMAIL'), '[AMBA Core] ' + asunto.replace(/[\uD800-\uDFFF]/g, ''), texto || asunto);
+  } catch (e) { Logger.log('No se pudo avisar: ' + e.message); }
 }
 
 function reenviarRC() {
@@ -172,7 +217,7 @@ function pdfRC_(d) {
     method: 'post', contentType: 'application/json', muteHttpExceptions: true,
     headers: { 'X-AMBA-Token': propRC_('PDF_SERVICE_TOKEN') },
     payload: JSON.stringify({
-      documento: d.documento, curso: d.curso, horas: d.horas, nombre: d.nombre,
+      documento: d.documento, curso: d.curso, horas: d.horas, practico: !!d.practico, nombre: d.nombre,
       lugar: d.lugar || '', fecha_texto: d.fecha_texto || '', firmantes: d.firmantes,
       folio: d.folio, qr_url: d.url_verificar,
     }),
