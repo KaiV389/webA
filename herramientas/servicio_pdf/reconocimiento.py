@@ -75,9 +75,9 @@ DISEÑO = {
     # Posiciones horizontales de las firmas (fracción del ancho)
     'x_2_firmas':     [0.31, 0.69],
     'x_3_firmas':     [0.34, 0.54, 0.74],
-    # Logo AMBA: con 2 firmas va al centro abajo; con 3, a la izquierda bajo el de AMBA Core
+    # Logo AMBA: con 2 firmas va al centro abajo; con 3, a la derecha a la altura del encabezado
     'logo_2': (W / 2 - 42, 52, 84),          # x, y, tamaño
-    'logo_3': (80, 368, 62),
+    'logo_3': (650, 374, 64),
     # Logo AMBA Core (siempre arriba a la izquierda): centro x, y (base), alto
     'logo_core': (112, 436, 116),
     # QR y folio (abajo a la derecha, dentro del marco)
