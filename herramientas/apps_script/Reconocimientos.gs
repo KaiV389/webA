@@ -86,6 +86,8 @@ function leerCursoRC_() {
 // ── 2. Registrar la edición ───────────────────────────────────────
 function registrarCursoRC() {
   const d = leerCursoRC_();
+  if (!d.curso) throw new Error('Falta la clave del curso en la pestaña "Curso".');
+  if (!d.fecha) throw new Error('Falta la fecha en la pestaña "Curso" (por ejemplo 2026-12-14).');
   const r = apiRC_('/api/cursos/ediciones', {
     curso: d.curso, curso_nombre: d.curso_nombre, fecha: d.fecha, fecha_texto: d.fecha_texto,
     lugar: d.lugar, horas: d.horas, documento: (d.documento || 'constancia').toLowerCase(),

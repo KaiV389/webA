@@ -31,8 +31,8 @@ final class Cursos
     public function edicion(array $d): array
     {
         $clave = strtoupper(trim(preg_replace('/[^A-Za-z0-9-]+/', '-', (string) ($d['curso'] ?? '')), '-'));
-        $fecha = (string) ($d['fecha'] ?? '');
-        if ($clave === '' || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $fecha)) {
+        $fecha = $this->fechaIso((string) ($d['fecha'] ?? ''));
+        if ($clave === '' || $fecha === null) {
             throw new ErrorNegocio('Faltan curso (clave) o fecha (AAAA-MM-DD)', 422);
         }
         $documento = ($d['documento'] ?? 'constancia') === 'reconocimiento' ? 'reconocimiento' : 'constancia';
@@ -204,6 +204,20 @@ final class Cursos
         Db::ejecutar('INSERT INTO personas (nombre_completo, curp, correo, fecha_nacimiento, sexo) VALUES (?, ?, ?, ?, ?)',
                      [$nombre, $curp, $correo, $dc['fecha_nacimiento'], $dc['sexo']]);
         return (int) Db::pdo()->lastInsertId();
+    }
+
+    /** "2026-12-1", "2026-12-01", "1/12/2026" o "01/12/2026" → "2026-12-01"; si no, null. */
+    private function fechaIso(string $f): ?string
+    {
+        $f = trim($f);
+        if (preg_match('/^(\d{4})-(\d{1,2})-(\d{1,2})/', $f, $m)) {
+            [$a, $me, $d] = [(int) $m[1], (int) $m[2], (int) $m[3]];
+        } elseif (preg_match('#^(\d{1,2})/(\d{1,2})/(\d{4})$#', $f, $m)) {
+            [$d, $me, $a] = [(int) $m[1], (int) $m[2], (int) $m[3]];
+        } else {
+            return null;
+        }
+        return checkdate($me, $d, $a) ? sprintf('%04d-%02d-%02d', $a, $me, $d) : null;
     }
 
     private function siNo(mixed $v): bool
