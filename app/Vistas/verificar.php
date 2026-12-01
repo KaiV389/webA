@@ -32,7 +32,7 @@ require __DIR__ . '/_layout_inicio.php';
     <p class="estado <?= $afiliacion['activa'] ? 'estado-activo' : 'estado-inactivo' ?>"><?= e($afiliacion['texto']) ?></p>
   <?php endif; ?>
 
-  <?php if ($clase === 'constancia'): ?>
+  <?php if ($clase === 'constancia' && !empty($afiliacion)): ?>
     <p class="leyenda">La validez de este documento no implica afiliación activa.</p>
   <?php endif; ?>
 <?php endif; ?>
