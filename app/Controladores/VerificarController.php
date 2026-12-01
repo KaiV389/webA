@@ -5,6 +5,7 @@ namespace App\Controladores;
 
 use App\Core\Db;
 use App\Core\Http;
+use App\Servicios\Folios;
 
 /**
  * GET /verificar/{token}
@@ -117,6 +118,62 @@ final class VerificarController
     }
 
     /**
+     * GET /verificar            → formulario
+     * GET /verificar?folio=X    → busca el documento por su folio impreso
+     * También responde las direcciones de los QR de 2026 (/afiliados/?id=FOLIO,
+     * /delegados/index.php?id=FOLIO) para que ninguna credencial impresa se rompa.
+     */
+    public function buscar(): never
+    {
+        $folio = strtoupper(preg_replace('/\s+/', '', (string) ($_GET['folio'] ?? $_GET['id'] ?? '')));
+        if ($folio === '') {
+            Http::vista('verificar', ['clase' => 'buscar']);
+        }
+        if (strlen($folio) > 40 || !preg_match('/^[A-Z0-9-]+$/', $folio)) {
+            $this->noEncontrado($folio);
+        }
+
+        // 1. Un documento con ese folio (credencial, constancia de afiliación, aval…)
+        $doc = Db::uno("SELECT verificacion_token FROM documentos WHERE folio = ? AND anulado = 0 ORDER BY version DESC LIMIT 1", [$folio]);
+        // 2. Una constancia o reconocimiento de curso
+        $doc ??= Db::uno("SELECT verificacion_token FROM constancias WHERE folio = ? LIMIT 1", [$folio]);
+        if ($doc) {
+            Http::redirigir('/verificar/' . $doc['verificacion_token'], 302);
+        }
+
+        // 3. El folio de la afiliación (AFI): su credencial, o el registro si no hay documentos (2026 migrado)
+        $f = Folios::interpretar($folio);
+        $afil = $f && $f['anio'] ? Db::uno(
+            "SELECT a.id, a.folio, a.anio, a.vigencia, a.estatus, a.tipo_credencial, a.grado, a.persona_id,
+                    p.nombre_completo, e.nombre AS escuela
+               FROM afiliaciones a JOIN personas p ON p.id = a.persona_id
+               LEFT JOIN escuelas e ON e.id = a.escuela_id
+              WHERE a.anio = ? AND a.serie = 'AFI' AND a.consecutivo = ?",
+            [$f['anio'], $f['consecutivo']]) : null;
+        if ($afil) {
+            $cred = Db::uno("SELECT verificacion_token FROM documentos WHERE afiliacion_id = ? AND tipo = 'credencial' AND anulado = 0
+                              ORDER BY version DESC LIMIT 1", [$afil['id']]);
+            if ($cred) {
+                Http::redirigir('/verificar/' . $cred['verificacion_token'], 302);
+            }
+            if (in_array($afil['estatus'], ['activa', 'vencida', 'baja'], true)) {
+                Http::vista('verificar', [
+                    'clase'    => 'afiliacion',
+                    'tipo'     => 'Afiliación ' . $afil['anio'],
+                    'folio'    => $afil['folio'],
+                    'nombre'   => $afil['nombre_completo'],
+                    'escuela'  => $afil['escuela'],
+                    'grado'    => $afil['tipo_credencial'] ? 'Tipo ' . $afil['tipo_credencial'] . ', ' . $afil['grado'] : null,
+                    'vigencia' => $afil['vigencia'],
+                    'valido'   => $afil['estatus'] !== 'baja',
+                    'afiliacion' => $this->estadoAfiliacion((int) $afil['persona_id']),
+                ]);
+            }
+        }
+        $this->noEncontrado($folio);
+    }
+
+    /**
      * Estado de afiliación HOY de una persona, según su afiliación más reciente.
      * Devuelve ['activa' => bool, 'texto' => string].
      */
@@ -147,8 +204,8 @@ final class VerificarController
         );
     }
 
-    private function noEncontrado(): never
+    private function noEncontrado(string $folio = ''): never
     {
-        Http::vista('verificar', ['clase' => 'no_encontrado'], 404);
+        Http::vista('verificar', ['clase' => 'no_encontrado', 'folioBuscado' => $folio], 404);
     }
 }

@@ -18,6 +18,12 @@ $r->get('/', fn() => Http::vista('inicio'));
 
 // Verificación por QR: dirección PERMANENTE, no se cambia nunca.
 $r->get('/verificar/{token}', [VerificarController::class, 'mostrar']);
+$r->get('/verificar',                [VerificarController::class, 'buscar']);
+// Direcciones de los QR impresos en 2026: siguen funcionando
+$r->get('/afiliados',                [VerificarController::class, 'buscar']);
+$r->get('/afiliados/index.php',      [VerificarController::class, 'buscar']);
+$r->get('/delegados',                [VerificarController::class, 'buscar']);
+$r->get('/delegados/index.php',      [VerificarController::class, 'buscar']);
 
 // API
 $r->get('/api/salud', [SaludController::class, 'revisar']);
