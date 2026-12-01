@@ -177,6 +177,7 @@ def generar(reg: dict, ruta_pdf):
       'curso': 'Urgencias y Emergencias Médicas en el Boxeo',
       'curso_encabezado': 'CURSO EN URGENCIAS Y EMERGENCIAS MÉDICAS EN COMPETENCIA DE BOXEO',  (opcional)
       'horas': 8,
+      'practico': False,      (True: "conocimientos teóricos y prácticos")
       'nombre': 'Nombre Completo',
       'lugar': 'Coyotepec, Estado de México', 'fecha': '14 de diciembre de 2026',
       'firmantes': [ {'nombre','cargo','institucion','firma': ruta_png}, ... ]   (2 o 3)
@@ -222,8 +223,9 @@ def generar(reg: dict, ruta_pdf):
     # Motivo
     horas = reg.get('horas')
     dur = f', con una duración de {horas} horas' if horas else ''
+    saberes = 'teóricos y prácticos' if reg.get('practico') else 'teóricos'   # por omisión, cursos teóricos
     motivo = (f"concluyó satisfactoriamente el curso de {reg['curso']}{dur}, habiendo aprobado la evaluación "
-              f"correspondiente que avala los conocimientos teóricos y prácticos adquiridos." if es_constancia
+              f"correspondiente que avala los conocimientos {saberes} adquiridos." if es_constancia
               else f"Por completar satisfactoriamente el curso de {reg['curso']}{dur}.")
     c.setFillColor(tinta)
     y = d['motivo_y']

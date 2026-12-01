@@ -191,6 +191,7 @@ class Reconocimiento(BaseModel):
     curso: str
     curso_encabezado: str = ''
     horas: Optional[int] = None
+    practico: bool = False                 # True: "conocimientos teóricos y prácticos"
     nombre: str
     lugar: str = ''
     fecha_texto: str = ''
@@ -217,7 +218,7 @@ def generar_reconocimiento(r: Reconocimiento, x_amba_token: Optional[str] = Head
         archivo = workdir / f'{r.documento}_{r.nombre}.pdf'.replace('/', '_')
         reconocimiento.generar({
             'tipo': r.documento, 'curso': r.curso, 'curso_encabezado': r.curso_encabezado or None,
-            'horas': r.horas, 'nombre': r.nombre, 'lugar': r.lugar, 'fecha': r.fecha_texto,
+            'horas': r.horas, 'practico': r.practico, 'nombre': r.nombre, 'lugar': r.lugar, 'fecha': r.fecha_texto,
             'firmantes': firmantes, 'folio': r.folio, 'qr_url': r.qr_url,
             'color_acento': r.color_acento or None,
         }, archivo)

@@ -23,6 +23,7 @@ CREATE TABLE IF NOT EXISTS curso_ediciones (
   lugar              VARCHAR(150)     NULL,               -- "Coyotepec, Estado de México" o "En línea"
   horas              SMALLINT UNSIGNED NULL,
   documento          ENUM('reconocimiento','constancia') NOT NULL DEFAULT 'constancia',
+  practico           TINYINT(1)       NOT NULL DEFAULT 0,  -- 1: la constancia dice "teóricos y prácticos"
   ponente_nombre     VARCHAR(150)     NULL,
   ponente_cargo      VARCHAR(100)     NULL,
   ponente_institucion VARCHAR(150)    NULL,
@@ -35,6 +36,10 @@ CREATE TABLE IF NOT EXISTS curso_ediciones (
   CONSTRAINT fk_ed_curso   FOREIGN KEY (curso_id) REFERENCES cursos (id),
   CONSTRAINT fk_ed_version FOREIGN KEY (curso_version_id) REFERENCES curso_versiones (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Por si la tabla ya existía de una carga anterior de este archivo
+ALTER TABLE curso_ediciones
+  ADD COLUMN IF NOT EXISTS practico TINYINT(1) NOT NULL DEFAULT 0 AFTER documento;
 
 ALTER TABLE constancias
   ADD COLUMN IF NOT EXISTS edicion_id INT UNSIGNED NULL AFTER curso_version_id,

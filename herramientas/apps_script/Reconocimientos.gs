@@ -35,6 +35,7 @@ const RC = {
     ['Horas', 'horas', '', 'Si se deja vacío, usa las del catálogo'],
     ['Documento', 'documento', 'constancia', 'constancia (con examen) o reconocimiento (asistencia)'],
     ['Calificación mínima (sobre 10)', 'calificacion_minima', '8', 'Vacío = sin examen, se emite a todos'],
+    ['¿Incluye práctica? (sí/no)', 'practico', 'no', 'no = "conocimientos teóricos"; sí = "teóricos y prácticos"'],
     ['Ponente: nombre (opcional)', 'ponente_nombre', '', 'Solo si hay ponente externo'],
     ['Ponente: cargo', 'ponente_cargo', 'Ponente', ''],
     ['Ponente: institución', 'ponente_institucion', '', 'Vacío = no se imprime'],
@@ -88,7 +89,7 @@ function registrarCursoRC() {
   const r = apiRC_('/api/cursos/ediciones', {
     curso: d.curso, curso_nombre: d.curso_nombre, fecha: d.fecha, fecha_texto: d.fecha_texto,
     lugar: d.lugar, horas: d.horas, documento: (d.documento || 'constancia').toLowerCase(),
-    calificacion_minima: d.calificacion_minima,
+    calificacion_minima: d.calificacion_minima, practico: d.practico,
     ponente: d.ponente_nombre ? { nombre: d.ponente_nombre, cargo: d.ponente_cargo,
                                   institucion: d.ponente_institucion, firma_url: d.ponente_firma_url } : null,
   });
@@ -172,7 +173,7 @@ function pdfRC_(d) {
     method: 'post', contentType: 'application/json', muteHttpExceptions: true,
     headers: { 'X-AMBA-Token': propRC_('PDF_SERVICE_TOKEN') },
     payload: JSON.stringify({
-      documento: d.documento, curso: d.curso, horas: d.horas, nombre: d.nombre,
+      documento: d.documento, curso: d.curso, horas: d.horas, practico: !!d.practico, nombre: d.nombre,
       lugar: d.lugar || '', fecha_texto: d.fecha_texto || '', firmantes: d.firmantes,
       folio: d.folio, qr_url: d.url_verificar,
     }),
