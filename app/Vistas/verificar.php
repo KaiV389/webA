@@ -11,7 +11,7 @@ require __DIR__ . '/_layout_inicio.php';
   <p>Revisa que el QR esté completo y bien escaneado. Si el problema sigue, el documento podría no ser auténtico.</p>
 <?php else: ?>
   <?php if ($valido): ?>
-    <p class="sello sello-bueno"><?= $clase === 'constancia' ? 'CONSTANCIA VÁLIDA' : 'DOCUMENTO VÁLIDO' ?></p>
+    <p class="sello sello-bueno">DOCUMENTO VÁLIDO</p>
   <?php else: ?>
     <p class="sello sello-malo">DOCUMENTO ANULADO</p>
   <?php endif; ?>
@@ -20,7 +20,7 @@ require __DIR__ . '/_layout_inicio.php';
   <dl class="datos">
     <dt>Folio</dt><dd><?= e($folio) ?></dd>
     <?php if (!empty($nombre)): ?><dt><?= e($etiquetaNombre ?? 'Nombre') ?></dt><dd><?= e($nombre) ?></dd><?php endif; ?>
-    <?php if (!empty($curso)): ?><dt>Curso</dt><dd><?= e($curso) ?></dd><?php endif; ?>
+    <?php if (!empty($curso)): ?><dt>Curso</dt><dd><?= e($curso) ?><?php if (!empty($cursoDetalle)): ?><br><small><?= e($cursoDetalle) ?></small><?php endif; ?></dd><?php endif; ?>
     <?php if (!empty($evento)): ?><dt>Evento</dt><dd><?= e($evento) ?><?= !empty($eventoFecha) ? ' · ' . e(fecha_larga($eventoFecha)) : '' ?></dd><?php endif; ?>
     <?php if (!empty($nivel)): ?><dt>Nivel</dt><dd><?= e($nivel) ?></dd><?php endif; ?>
     <?php if (!empty($autorizadoPor)): ?><dt>Autorizado por</dt><dd><?= e($autorizadoPor) ?></dd><?php endif; ?>
@@ -33,7 +33,7 @@ require __DIR__ . '/_layout_inicio.php';
   <?php endif; ?>
 
   <?php if ($clase === 'constancia'): ?>
-    <p class="leyenda">La validez de esta constancia no implica afiliación activa.</p>
+    <p class="leyenda">La validez de este documento no implica afiliación activa.</p>
   <?php endif; ?>
 <?php endif; ?>
 </section>

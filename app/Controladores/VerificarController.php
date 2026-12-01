@@ -79,11 +79,13 @@ final class VerificarController
         }
 
         $const = Db::uno(
-            "SELECT c.folio, c.nombre_impreso, c.emitida_at, c.persona_id,
-                    cu.nombre AS curso, cv.version
+            "SELECT c.folio, c.nombre_impreso, c.emitida_at, c.persona_id, c.documento, c.anulada,
+                    cu.nombre AS curso, cv.version,
+                    e.fecha AS curso_fecha, e.fecha_texto, e.lugar, e.horas, e.ponente_nombre
              FROM constancias c
              JOIN curso_versiones cv ON cv.id = c.curso_version_id
              JOIN cursos cu          ON cu.id = cv.curso_id
+             LEFT JOIN curso_ediciones e ON e.id = c.edicion_id
              WHERE c.verificacion_token = ?
              LIMIT 1",
             [$token]
@@ -92,12 +94,18 @@ final class VerificarController
         if ($const) {
             Http::vista('verificar', [
                 'clase'      => 'constancia',
-                'tipo'       => 'Constancia de curso',
+                'tipo'       => $const['documento'] === 'reconocimiento' ? 'Reconocimiento de curso' : 'Constancia de curso',
                 'folio'      => $const['folio'],
                 'nombre'     => $const['nombre_impreso'],
                 'fecha'      => $const['emitida_at'],
-                'valido'     => true,   // las constancias no se anulan
+                'valido'     => !$const['anulada'],
                 'curso'      => $const['curso'],
+                'cursoDetalle' => implode(' · ', array_filter([
+                    $const['fecha_texto'] ?: ($const['curso_fecha'] ? fecha_larga($const['curso_fecha']) : null),
+                    $const['lugar'],
+                    $const['horas'] ? $const['horas'] . ' horas' : null,
+                    $const['ponente_nombre'] ? 'Ponente: ' . $const['ponente_nombre'] : null,
+                ])),
                 'afiliacion' => $this->estadoAfiliacion((int) $const['persona_id']),
             ]);
         }
