@@ -53,7 +53,7 @@ ACENTO_POR_OMISION = COLORES['verde_acento']
 
 DISEÑO = {
     # Encabezado del curso (1 o 2 renglones, centrado)
-    'curso_y':        512, 'curso_tam': 22, 'curso_interlineado': 25, 'curso_ancho_max': 520,
+    'curso_y':        512, 'curso_tam': 22, 'curso_interlineado': 25, 'curso_ancho_max': 470,
     # Palabra grande
     'titulo_y':       420, 'titulo_tam': 54,
     # "La Asociación … otorga el presente a:"
@@ -62,9 +62,9 @@ DISEÑO = {
     'nombre_y':       300, 'nombre_tam': 44, 'nombre_ancho_max': 560,
     'linea_y':        284, 'linea_ancho': 420,
     # Texto del motivo (centrado, se acomoda en renglones)
-    'motivo_y':       258, 'motivo_tam': 11, 'motivo_interlineado': 16, 'motivo_ancho': 470,
+    'motivo_y':       262, 'motivo_tam': 11, 'motivo_interlineado': 15.5, 'motivo_ancho': 440,
     # Lugar y fecha
-    'lugar_y':        212, 'lugar_tam': 10,
+    'lugar_y':        192, 'lugar_tam': 10,
     # Firmas
     'firma_y':        112,      # base de la imagen de la firma
     'firma_alto':     42,
@@ -75,9 +75,11 @@ DISEÑO = {
     # Posiciones horizontales de las firmas (fracción del ancho)
     'x_2_firmas':     [0.31, 0.69],
     'x_3_firmas':     [0.34, 0.54, 0.74],
-    # Logo: con 2 firmas va al centro abajo; con 3, arriba a la izquierda
+    # Logo AMBA: con 2 firmas va al centro abajo; con 3, a la derecha a la altura del encabezado
     'logo_2': (W / 2 - 42, 52, 84),          # x, y, tamaño
-    'logo_3': (86, 470, 70),
+    'logo_3': (650, 374, 64),
+    # Logo AMBA Core (siempre arriba a la izquierda): centro x, y (base), alto
+    'logo_core': (112, 436, 116),
     # QR y folio (abajo a la derecha, dentro del marco)
     'qr': (622, 168, 58),                    # x, y, tamaño (arriba de la esquina dorada)
     'folio_tam': 7,
@@ -175,6 +177,7 @@ def generar(reg: dict, ruta_pdf):
       'curso': 'Urgencias y Emergencias Médicas en el Boxeo',
       'curso_encabezado': 'CURSO EN URGENCIAS Y EMERGENCIAS MÉDICAS EN COMPETENCIA DE BOXEO',  (opcional)
       'horas': 8,
+      'practico': False,      (True: "conocimientos teóricos y prácticos")
       'nombre': 'Nombre Completo',
       'lugar': 'Coyotepec, Estado de México', 'fecha': '14 de diciembre de 2026',
       'firmantes': [ {'nombre','cargo','institucion','firma': ruta_png}, ... ]   (2 o 3)
@@ -220,7 +223,9 @@ def generar(reg: dict, ruta_pdf):
     # Motivo
     horas = reg.get('horas')
     dur = f', con una duración de {horas} horas' if horas else ''
-    motivo = (f"acreditó el curso de {reg['curso']}{dur}." if es_constancia
+    saberes = 'teóricos y prácticos' if reg.get('practico') else 'teóricos'   # por omisión, cursos teóricos
+    motivo = (f"concluyó satisfactoriamente el curso de {reg['curso']}{dur}, habiendo aprobado la evaluación "
+              f"correspondiente que avala los conocimientos {saberes} adquiridos." if es_constancia
               else f"Por completar satisfactoriamente el curso de {reg['curso']}{dur}.")
     c.setFillColor(tinta)
     y = d['motivo_y']
@@ -249,6 +254,10 @@ def generar(reg: dict, ruta_pdf):
                 c.setFont('ChicoB', d['cargo_tam']); c.drawCentredString(x, yy, linea); yy -= d['firmante_interlineado'] - 1
 
     lx, ly, lt = d['logo_3'] if len(firmantes) == 3 else d['logo_2']
+    core = ASSETS / 'logo_core.png'
+    if core.exists():
+        cx_, cy_, ch_ = d['logo_core']
+        _imagen(c, core, cx_, cy_, ch_)
     logo = next((p for p in [ASSETS / 'logo_amba.png', ASSETS / 'logo_amba_limpio.png'] if p.exists()), None)
     if logo:
         c.drawImage(str(logo), lx, ly, width=lt, height=lt, mask='auto')
