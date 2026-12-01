@@ -53,7 +53,7 @@ ACENTO_POR_OMISION = COLORES['verde_acento']
 
 DISEÑO = {
     # Encabezado del curso (1 o 2 renglones, centrado)
-    'curso_y':        512, 'curso_tam': 22, 'curso_interlineado': 25, 'curso_ancho_max': 520,
+    'curso_y':        512, 'curso_tam': 22, 'curso_interlineado': 25, 'curso_ancho_max': 470,
     # Palabra grande
     'titulo_y':       420, 'titulo_tam': 54,
     # "La Asociación … otorga el presente a:"
@@ -75,9 +75,11 @@ DISEÑO = {
     # Posiciones horizontales de las firmas (fracción del ancho)
     'x_2_firmas':     [0.31, 0.69],
     'x_3_firmas':     [0.34, 0.54, 0.74],
-    # Logo: con 2 firmas va al centro abajo; con 3, arriba a la izquierda
+    # Logo AMBA: con 2 firmas va al centro abajo; con 3, a la izquierda bajo el de AMBA Core
     'logo_2': (W / 2 - 42, 52, 84),          # x, y, tamaño
-    'logo_3': (86, 470, 70),
+    'logo_3': (80, 368, 62),
+    # Logo AMBA Core (siempre arriba a la izquierda): centro x, y (base), alto
+    'logo_core': (112, 436, 116),
     # QR y folio (abajo a la derecha, dentro del marco)
     'qr': (622, 168, 58),                    # x, y, tamaño (arriba de la esquina dorada)
     'folio_tam': 7,
@@ -249,6 +251,10 @@ def generar(reg: dict, ruta_pdf):
                 c.setFont('ChicoB', d['cargo_tam']); c.drawCentredString(x, yy, linea); yy -= d['firmante_interlineado'] - 1
 
     lx, ly, lt = d['logo_3'] if len(firmantes) == 3 else d['logo_2']
+    core = ASSETS / 'logo_core.png'
+    if core.exists():
+        cx_, cy_, ch_ = d['logo_core']
+        _imagen(c, core, cx_, cy_, ch_)
     logo = next((p for p in [ASSETS / 'logo_amba.png', ASSETS / 'logo_amba_limpio.png'] if p.exists()), None)
     if logo:
         c.drawImage(str(logo), lx, ly, width=lt, height=lt, mask='auto')
