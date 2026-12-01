@@ -62,9 +62,9 @@ DISEÑO = {
     'nombre_y':       300, 'nombre_tam': 44, 'nombre_ancho_max': 560,
     'linea_y':        284, 'linea_ancho': 420,
     # Texto del motivo (centrado, se acomoda en renglones)
-    'motivo_y':       258, 'motivo_tam': 11, 'motivo_interlineado': 16, 'motivo_ancho': 470,
+    'motivo_y':       262, 'motivo_tam': 11, 'motivo_interlineado': 15.5, 'motivo_ancho': 440,
     # Lugar y fecha
-    'lugar_y':        212, 'lugar_tam': 10,
+    'lugar_y':        192, 'lugar_tam': 10,
     # Firmas
     'firma_y':        112,      # base de la imagen de la firma
     'firma_alto':     42,
@@ -222,7 +222,8 @@ def generar(reg: dict, ruta_pdf):
     # Motivo
     horas = reg.get('horas')
     dur = f', con una duración de {horas} horas' if horas else ''
-    motivo = (f"acreditó el curso de {reg['curso']}{dur}." if es_constancia
+    motivo = (f"concluyó satisfactoriamente el curso de {reg['curso']}{dur}, habiendo aprobado la evaluación "
+              f"correspondiente que avala los conocimientos teóricos y prácticos adquiridos." if es_constancia
               else f"Por completar satisfactoriamente el curso de {reg['curso']}{dur}.")
     c.setFillColor(tinta)
     y = d['motivo_y']
