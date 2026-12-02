@@ -144,7 +144,7 @@ def textos(menor: bool, mujer: bool):
             "carteles y flyers, con fines de difusión deportiva e institucional y sin que ello genere pago "
             "alguno. Esta autorización es independiente de mi participación: si no autorizo, participo con "
             "normalidad y AMBA no publicará mi imagen ni transmitirá mis combates. Puedo revocarla en "
-            f"cualquier momento mediante aviso por escrito a {CORREO_REVOCACION}; la revocación aplica desde "
+            f"todo momento mediante aviso por escrito a {CORREO_REVOCACION}; la revocación aplica desde "
             "ese momento y AMBA retirará de sus medios digitales el material ya publicado.")
         firma_clausula = f"Firma de{' la competidora' if mujer else 'l competidor'}:"
 
@@ -256,7 +256,7 @@ def generar(nombre_archivo, menor, mujer):
     cursor += 2
     pad = 7
     estilo_cl = ParagraphStyle("cl", fontName="Texto", fontSize=TAM_CLAUSULA,
-                               leading=INTERLINEA_CLAUSULA, alignment=TA_LEFT)  # izquierda: el correo largo abre huecos si se justifica
+                               leading=INTERLINEA_CLAUSULA, alignment=TA_JUSTIFY)
     cl = Paragraph(t["clausula"], estilo_cl)
     _, alto_cl = cl.wrap(ANCHO_TEXTO - 2 * pad, 1000)
     alto_caja = pad + 13 + 17 + alto_cl + pad
